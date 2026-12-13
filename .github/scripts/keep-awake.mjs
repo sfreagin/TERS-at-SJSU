@@ -31,26 +31,36 @@ async function buttonVisible(page) {
   return null;
 }
 
-async function appIsUp(page, url) {
-  if (await page.locator('[data-testid="stApp"]').count()) return true;
-  const healthUrl = `${url.replace(/\/$/, "")}/~/+/_stcore/health`;
-  try {
-    const response = await page.request.get(healthUrl, { timeout: 15_000 });
-    const body = (await response.text()).toLowerCase();
-    return response.status() === 200 && body.includes("ok");
-  } catch {
-    return false;
+function trackStream(page) {
+  const state = { open: false };
+  page.on("websocket", (socket) => {
+    if (socket.url().includes("_stcore/stream")) state.open = true;
+  });
+  return state;
+}
+
+async function streamlitVisible(page) {
+  for (const frame of page.frames()) {
+    const count = await frame.locator('[data-testid="stApp"]').count().catch(() => 0);
+    if (count > 0) return true;
   }
+  return false;
+}
+
+async function appIsUp(page, stream) {
+  if (stream.open) return true;
+  return streamlitVisible(page);
 }
 
 async function visit(page, url) {
+  const stream = trackStream(page);
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
 
   const signalDeadline = Date.now() + SIGNAL_TIMEOUT_MS;
   let sleeping = null;
   while (Date.now() < signalDeadline) {
     sleeping = await buttonVisible(page);
-    if (sleeping || (await appIsUp(page, url))) break;
+    if (sleeping || (await appIsUp(page, stream))) break;
     await page.waitForTimeout(1_000);
   }
 
@@ -62,7 +72,7 @@ async function visit(page, url) {
 
   const bootDeadline = Date.now() + BOOT_TIMEOUT_MS;
   while (Date.now() < bootDeadline) {
-    if (await appIsUp(page, url)) {
+    if (await appIsUp(page, stream)) {
       await page.waitForTimeout(HOLD_MS);
       return result;
     }
