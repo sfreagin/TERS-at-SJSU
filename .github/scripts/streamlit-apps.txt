@@ -1,0 +1,9 @@
+# Public Streamlit Community Cloud apps to keep awake.
+# Add one URL per line when you deploy another app, then push this file to main.
+# The scheduled workflow reads this list. Blank lines and comments are ignored.
+# A different host that shows its own wake button also needs that button's label
+# added to WAKE_BUTTONS in keep-awake.mjs.
+
+https://sjsu-ters-11-20.streamlit.app/
+https://sjsu-ters-2026-11-17.streamlit.app/
+https://sjsu-ters-2026-12-02.streamlit.app/

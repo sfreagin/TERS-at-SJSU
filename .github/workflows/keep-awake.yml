@@ -1,0 +1,28 @@
+name: Keep Streamlit apps awake
+
+on:
+  schedule:
+    # 00:00, 08:00, and 16:00 UTC. Community Cloud sleeps an app after 12 hours
+    # without a browser visit, and scheduled jobs often start late.
+    - cron: "0 */8 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-awake
+  cancel-in-progress: false
+
+jobs:
+  keep-awake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright and Chromium
+        working-directory: .github/scripts
+        run: npm install && npx playwright install --with-deps chromium
+      - name: Visit each app
+        working-directory: .github/scripts
+        run: node keep-awake.mjs
