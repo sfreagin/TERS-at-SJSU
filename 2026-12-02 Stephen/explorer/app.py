@@ -562,8 +562,15 @@ def main():
     st.set_page_config(page_title="TERS explorer", layout="wide")
     init_state()
     st.title("TERS explorer")
+    st.markdown(
+        "These maps were collected on 2 Dec 2026. They are TERS and AFM "
+        "measurements of strained MoS₂ from the University of Rochester sample. "
+        "The overview shows where each scan sits, and the charts show the "
+        "topography and the E and A₁ phonon maps, plus the spectrum at a pixel, "
+        "a selected region, or a line."
+    )
     st.caption(
-        "Strained MoS₂, 2 Dec 2026. Open a scan from the boxes under the overview. "
+        "Open a scan from the boxes under the overview. "
         "Click a pixel to read its spectrum. Shift-click adds another. Drag a box to average a region."
     )
 

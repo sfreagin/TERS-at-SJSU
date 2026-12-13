@@ -28,6 +28,12 @@ SCALE_A1 = "Divide by this run's A₁ area"
 
 st.set_page_config(page_title="Raman comparison", layout="wide")
 st.title("Compare polarization runs")
+st.markdown(
+    "These spectra were collected on 17 Nov 2026. They are far-field Raman "
+    "measurements of bulk and exfoliated MoS₂ at several laser wavelengths "
+    "and polarizations. The charts compare one polarization geometry across "
+    "runs, and the table shows where the E and A₁ peaks sit and how strong they are."
+)
 st.caption("Same geometry, several runs. The laser line at 0 cm⁻¹ is left off the charts. Each wavelength has its own shift axis, so the chart stays on one wavelength.")
 
 

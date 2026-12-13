@@ -24,6 +24,12 @@ SCALE_A1 = "Divide by this spot's parallel A₁ area"
 
 st.set_page_config(page_title="Raman comparison", layout="wide")
 st.title("Compare polarization runs")
+st.markdown(
+    "These spectra were collected on 20 Nov 2026. They are far-field polarized "
+    "Raman measurements of strained MoS₂ at the hockeystick spots. The charts "
+    "compare one polarization geometry across those spots, and the table shows "
+    "the E and A₁ positions and areas for the linear polarizations."
+)
 st.caption("Same geometry, several spots. The laser line at 0 cm⁻¹ is left off the charts.")
 
 
