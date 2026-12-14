@@ -561,6 +561,7 @@ def line_figure(scan):
 def main():
     st.set_page_config(page_title="TERS explorer", layout="wide")
     init_state()
+    st.header("Raman / TERS / AFM for the Smallwood Research Group at SJSU")
     st.title("TERS explorer")
     st.markdown(
         "These maps were collected on 2 Dec 2026. They are TERS and AFM "

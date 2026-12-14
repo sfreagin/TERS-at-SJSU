@@ -23,6 +23,7 @@ SCALE_MAX = "Divide by this spectrum's maximum"
 SCALE_A1 = "Divide by this spot's parallel A₁ area"
 
 st.set_page_config(page_title="Raman comparison", layout="wide")
+st.header("Raman / TERS / AFM for the Smallwood Research Group at SJSU")
 st.title("Compare polarization runs")
 st.markdown(
     "These spectra were collected on 20 Nov 2026. They are far-field polarized "
