@@ -2,6 +2,8 @@
 
 TERS and AFM of the University of Rochester MoS2 sample. Every spectrum cube uses a 637.89 nm laser and 1,568 spectral channels. The first line of a `SpecData` file is x pixels, y pixels, channel count, and laser wavelength in nm. Raman shift in `explorer/ters_data.py` is computed from that wavelength.
 
+The explorer app is [sjsu-ters-2026-12-02](https://sjsu-ters-2026-12-02.streamlit.app).
+
 AFM text grids are height, phase, and amplitude in the same stage frame as the full-sample overview. Height is in nm and the lateral axes are in µm. Each scan's grids sit in a nested folder of the same name (`TERS1/TERS1/`, and likewise for TERS2, TERS3, and `Full_Sample/AFM/`). The files are `Height(Sen).txt`, `Phase.txt`, and `Mag.txt`, with a png next to each.
 
 ## Scans

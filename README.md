@@ -16,7 +16,7 @@ Inside it, keep one folder per sample or scan, with the instrument export left a
 | --- | --- |
 | `2026-11-17 Stephen Elias` | LabSpec Raman of bulk and exfoliated MoS2. `raman_compare.py` and `Analysis.ipynb` read `*/txt/*.txt` in this folder. App: [sjsu-ters-2026-11-17](https://sjsu-ters-2026-11-17.streamlit.app). |
 | `2026-11-20 Stephen Elias` | Strained MoS2 polarization series and Raman maps. App: [sjsu-ters-11-20](https://sjsu-ters-11-20.streamlit.app). |
-| `2026-12-02 Stephen` | TERS and AFM of the University of Rochester MoS2 sample. `explorer/` reads the sibling `TERS1`, `TERS2`, `TERS3`, `TERS_extra`, and `Full_Sample` folders. |
+| `2026-12-02 Stephen` | TERS and AFM of the University of Rochester MoS2 sample. `explorer/` reads the sibling `TERS1`, `TERS2`, `TERS3`, `TERS_extra`, and `Full_Sample` folders. App: [sjsu-ters-2026-12-02](https://sjsu-ters-2026-12-02.streamlit.app). |
 | `Raman_ML` | CNT, graphene oxide, and map cubes `03` and `05` for the PCA notebook. |
 
 ## GitHub file size
