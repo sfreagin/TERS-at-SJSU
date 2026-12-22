@@ -18,9 +18,9 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 function appUrls() {
   const text = readFileSync(join(scriptDir, "streamlit-apps.txt"), "utf8");
   return text
-    .split("\n")
+    .split(/\r?\n/)
     .map((line) => line.replace(/#.*$/, "").trim())
-    .filter(Boolean);
+    .filter((line) => /^https?:\/\//i.test(line));
 }
 
 async function buttonVisible(page) {
@@ -52,6 +52,15 @@ async function appIsUp(page, stream) {
   return streamlitVisible(page);
 }
 
+async function missingApp(page) {
+  const title = await page.title().catch(() => "");
+  if (/not found/i.test(title)) return true;
+  const heading = page.getByRole("heading", {
+    name: /do not have access to this app or it does not exist/i,
+  });
+  return (await heading.count()) > 0;
+}
+
 async function visit(page, url) {
   const stream = trackStream(page);
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
@@ -59,6 +68,9 @@ async function visit(page, url) {
   const signalDeadline = Date.now() + SIGNAL_TIMEOUT_MS;
   let sleeping = null;
   while (Date.now() < signalDeadline) {
+    if (await missingApp(page)) {
+      throw new Error("Streamlit says this app is missing or private");
+    }
     sleeping = await buttonVisible(page);
     if (sleeping || (await appIsUp(page, stream))) break;
     await page.waitForTimeout(1_000);
@@ -72,6 +84,9 @@ async function visit(page, url) {
 
   const bootDeadline = Date.now() + BOOT_TIMEOUT_MS;
   while (Date.now() < bootDeadline) {
+    if (await missingApp(page)) {
+      throw new Error("Streamlit says this app is missing or private");
+    }
     if (await appIsUp(page, stream)) {
       await page.waitForTimeout(HOLD_MS);
       return result;
