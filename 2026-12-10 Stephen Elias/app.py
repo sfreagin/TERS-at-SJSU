@@ -309,11 +309,12 @@ def apply_line_click():
 
 def slice_figure_size(scan):
     """Native slice-viewer size, with the map locked to the mapped sample aspect."""
-    map_w, map_h = cd.map_view_size(scan)
-    left, right, top, bottom = 72, 28, 68, 56
-    gap_x, gap_y = 16, 12
-    side_w = 156
-    top_h = 132
+    scale = 0.935
+    map_w, map_h = cd.map_view_size(scan, max_side=int(round(460 * scale)))
+    left, right, top, bottom = [int(round(value * scale)) for value in (72, 28, 68, 56)]
+    gap_x, gap_y = [int(round(value * scale)) for value in (16, 12)]
+    side_w = int(round(156 * scale))
+    top_h = int(round(132 * scale))
     return {
         "map_w": map_w,
         "map_h": map_h,
@@ -353,6 +354,27 @@ def lock_slice_view(fig_w, fig_h, key="cips-map", ranges=None):
         const win = window.parent;
         let applying = false;
         let scheduled = false;
+        let pending = false;
+        function stamp(root) {{
+          root.dataset.cipsFigW = String(FIG_W);
+          root.dataset.cipsFigH = String(FIG_H);
+        }}
+        function installReactLock() {{
+          if (!win.Plotly || win.Plotly.__cipsReactLock) return;
+          const orig = win.Plotly.react.bind(win.Plotly);
+          win.Plotly.react = function(gd, fig) {{
+            try {{
+              const root = gd && gd.closest && gd.closest("[data-cips-fig-w]");
+              if (root && fig && fig.layout) {{
+                fig.layout.width = Number(root.dataset.cipsFigW);
+                fig.layout.height = Number(root.dataset.cipsFigH);
+                fig.layout.autosize = false;
+              }}
+            }} catch (err) {{}}
+            return orig.apply(this, arguments);
+          }};
+          win.Plotly.__cipsReactLock = true;
+        }}
         function rangesDrifted(plot) {{
           for (const [axis, range] of Object.entries(RANGES)) {{
             const current = plot._fullLayout[axis] && plot._fullLayout[axis].range;
@@ -361,28 +383,81 @@ def lock_slice_view(fig_w, fig_h, key="cips-map", ranges=None):
           }}
           return false;
         }}
+        function sizeDrifted(plot) {{
+          const svg = plot.querySelector(".main-svg");
+          const svgW = svg ? parseFloat(svg.getAttribute("width")) : NaN;
+          const svgH = svg ? parseFloat(svg.getAttribute("height")) : NaN;
+          return Math.abs(plot._fullLayout.width - FIG_W) > 1
+            || Math.abs(plot._fullLayout.height - FIG_H) > 1
+            || !(svgW > 0) || Math.abs(svgW - FIG_W) > 1
+            || !(svgH > 0) || Math.abs(svgH - FIG_H) > 1;
+        }}
         function apply() {{
-          if (applying) return;
+          if (applying) {{
+            pending = true;
+            return;
+          }}
           const root = doc.querySelector(KEY);
           const plot = root && root.querySelector(".js-plotly-plot");
-          if (!plot || !plot._fullLayout || !win.Plotly) return;
+          if (root) stamp(root);
+          installReactLock();
+          if (!plot || !plot._fullLayout || !win.Plotly) {{
+            win.setTimeout(schedule, 50);
+            return;
+          }}
+          const frame = root.querySelector("[data-testid='stFullScreenFrame']");
+          const expanded = !!(frame && win.getComputedStyle(frame).position === "fixed");
           const host = root.parentElement;
-          const avail = host ? host.clientWidth : FIG_W;
-          if (avail <= 0) return;
-          const scale = Math.min(1, avail / FIG_W);
+          let availW;
+          let availH;
+          if (expanded) {{
+            const frameStyle = win.getComputedStyle(frame);
+            const padX = (parseFloat(frameStyle.paddingLeft) || 0) + (parseFloat(frameStyle.paddingRight) || 0);
+            const padY = (parseFloat(frameStyle.paddingTop) || 0) + (parseFloat(frameStyle.paddingBottom) || 0);
+            availW = Math.max(frame.clientWidth - padX, 1);
+            availH = Math.max(frame.clientHeight - padY, 1);
+          }} else {{
+            availW = host ? host.clientWidth : FIG_W;
+            availH = FIG_H;
+          }}
+          if (availW <= 0 || availH <= 0) return;
+          const scale = expanded
+            ? Math.min(availW / FIG_W, availH / FIG_H)
+            : Math.min(1, availW / FIG_W);
           const chart = root.querySelector("[data-testid='stPlotlyChart']");
           applying = true;
+          root.style.removeProperty("width");
+          root.style.removeProperty("max-width");
+          root.style.transform = "";
+          root.style.transformOrigin = "";
+          root.style.marginRight = "";
+          root.style.marginBottom = "";
+          if (expanded) {{
+            root.style.removeProperty("height");
+            root.style.removeProperty("max-height");
+            root.style.removeProperty("flex");
+            root.style.removeProperty("overflow");
+            if (frame) frame.style.removeProperty("height");
+          }} else {{
+            const fittedH = (FIG_H * scale) + "px";
+            root.style.setProperty("height", fittedH, "important");
+            root.style.setProperty("max-height", fittedH, "important");
+            root.style.setProperty("flex", "0 0 " + fittedH, "important");
+            root.style.setProperty("overflow", "hidden", "important");
+            if (frame) frame.style.setProperty("height", fittedH, "important");
+          }}
           if (chart) {{
-            chart.style.setProperty("width", FIG_W + "px", "important");
-            chart.style.setProperty("height", FIG_H + "px", "important");
+            chart.style.setProperty("width", (FIG_W * scale) + "px", "important");
+            chart.style.setProperty("height", (FIG_H * scale) + "px", "important");
             chart.style.setProperty("max-width", "none", "important");
+            chart.style.overflow = "hidden";
           }}
           plot.style.setProperty("width", FIG_W + "px", "important");
           plot.style.setProperty("height", FIG_H + "px", "important");
           plot.style.setProperty("max-width", "none", "important");
           const svg = plot.querySelector(".main-svg");
           if (svg) svg.style.setProperty("max-width", "none", "important");
-          const needsSize = plot._fullLayout.width !== FIG_W || plot._fullLayout.height !== FIG_H;
+          const needsSize = sizeDrifted(plot);
           const needsRanges = rangesDrifted(plot);
           const update = Object.assign({{}}, RANGES);
           if (needsSize || needsRanges) {{
@@ -394,27 +469,41 @@ def lock_slice_view(fig_w, fig_h, key="cips-map", ranges=None):
             ? win.Plotly.relayout(plot, update)
             : Promise.resolve();
           relayout.then(() => {{
-            root.style.setProperty("width", FIG_W + "px", "important");
-            root.style.setProperty("height", FIG_H + "px", "important");
-            root.style.setProperty("max-width", "none", "important");
-            root.style.transformOrigin = "top left";
-            root.style.transform = "scale(" + scale + ")";
-            root.style.marginRight = (FIG_W * (scale - 1)) + "px";
-            root.style.marginBottom = (FIG_H * (scale - 1)) + "px";
+            plot.style.transformOrigin = "top left";
+            plot.style.transform = "scale(" + scale + ")";
+            plot.style.marginRight = (FIG_W * (scale - 1)) + "px";
+            plot.style.marginBottom = (FIG_H * (scale - 1)) + "px";
             applying = false;
-          }}).catch(() => {{ applying = false; }});
+            if (pending || sizeDrifted(plot) || rangesDrifted(plot)) {{
+              pending = false;
+              schedule();
+            }}
+          }}).catch(() => {{
+            applying = false;
+            if (pending) {{
+              pending = false;
+              schedule();
+            }}
+          }});
         }}
         function schedule() {{
-          if (scheduled || applying) return;
+          if (applying) {{
+            pending = true;
+            return;
+          }}
+          if (scheduled) return;
           scheduled = true;
           win.requestAnimationFrame(() => {{
             scheduled = false;
             apply();
           }});
         }}
+        installReactLock();
         apply();
         win.addEventListener("resize", schedule);
         new MutationObserver(schedule).observe(doc.body, {{childList: true, subtree: true, attributes: true}});
+        win.setTimeout(schedule, 50);
+        win.setTimeout(schedule, 250);
         </script>
         """,
         height=0,
@@ -1164,81 +1253,62 @@ def render_explorer(scan, peaks, spikes, integrated):
         f"{title}  ·  {format_map_value(frame[iy, ix], value_kind)}"
         + ("  ·  spike pixel" if spikes[iy, ix] else "")
     )
-    st.markdown(
-        "This tab inspects one Raman channel and one pixel at a time. "
-        "The map shows how that channel changes across the flake. "
-        "Map channel chooses a named peak, the integrated 50–600 cm⁻¹ intensity, a custom Raman shift, or a 104/136 or 315/136 ratio. "
-        "For intensity channels, the \"Normalize by\" user selection sets the map to Counts or to a normalized intensity. "
-        "Ratio maps use the measured peak intensities, so that selection does not change them."
-    )
-    st.markdown(
-        "The black lines are crosshairs through the selected pixel. "
-        "The trace above the map is the intensity along the horizontal line through that pixel, and the trace beside the map is the intensity along the vertical line. "
-        "Together they show whether the selected pixel sits on a bright band, a dark band, or a local peak or dip."
-    )
-    st.markdown(
-        "The spectrum below is the Raman spectrum of the selected pixel from 50 to 600 cm⁻¹. "
-        "The red marker is the Raman shift shown on the map. "
-        "When Overlay map mean is on, the dashed trace is the average spectrum of the mapped area, so the selected pixel can be compared with the rest of the flake. "
-        "The intensity scale follows the \"Normalize by\" user selection. "
-        "The images beside the spectrum are the 100× view of the mapped area and the LabSpec map grid, for placing the selected pixel relative to the flake and the optical banding."
-    )
 
     fig_w, fig_h = slice_figure_size(scan)["fig_w"], slice_figure_size(scan)["fig_h"]
     extent = cd.map_extent(scan)
     y_range = [extent["y1"], extent["y0"]] if st.session_state.flip_y else [extent["y0"], extent["y1"]]
-    st.plotly_chart(
-        slice_figure(
-            scan,
-            frame,
-            title,
-            ix,
-            iy,
-            st.session_state.flip_y,
-            value_kind,
-            display_title=explorer_map_title(
-                st.session_state.channel, st.session_state.shift_value, value_kind
+    map_col, spectrum_col = st.columns([1.32, 1.0], gap="large")
+    with map_col:
+        st.plotly_chart(
+            slice_figure(
+                scan,
+                frame,
+                title,
+                ix,
+                iy,
+                st.session_state.flip_y,
+                value_kind,
+                display_title=explorer_map_title(
+                    st.session_state.channel, st.session_state.shift_value, value_kind
+                ),
             ),
-        ),
-        width="content",
-        height="content",
-        theme=None,
-        config={"displaylogo": False, "scrollZoom": False, "responsive": False},
-        on_select="rerun",
-        selection_mode="points",
-        key="cips-map",
-    )
-    lock_slice_view(
-        fig_w,
-        fig_h,
-        ranges={
-            "xaxis.range": [extent["x0"], extent["x1"]],
-            "xaxis2.range": [extent["x0"], extent["x1"]],
-            "yaxis2.range": y_range,
-            "yaxis3.range": y_range,
-        },
-    )
-    if value_kind == "ratio":
-        map_caption = (
-            f"This is a Raman map of the {title}. Each pixel is that peak ratio at one map position. "
+            width="content",
+            height="content",
+            theme=None,
+            config={"displaylogo": False, "scrollZoom": False, "responsive": False},
+            on_select="rerun",
+            selection_mode="points",
+            key="cips-map",
         )
-    elif st.session_state.channel == cd.INTEGRATED_LABEL:
-        map_caption = (
-            "This is a Raman map of the integrated 50–600 cm⁻¹ intensity. "
-            "Each pixel is that integrated intensity, shown in Counts or as a normalized intensity according to the \"Normalize by\" user selection. "
+        lock_slice_view(
+            fig_w,
+            fig_h,
+            ranges={
+                "xaxis.range": [extent["x0"], extent["x1"]],
+                "xaxis2.range": [extent["x0"], extent["x1"]],
+                "yaxis2.range": y_range,
+                "yaxis3.range": y_range,
+            },
         )
-    else:
-        map_caption = (
-            "This is a Raman map of the sample. Each pixel is the intensity of the chosen Raman shift, "
-            "shown in Counts or as a normalized intensity according to the \"Normalize by\" user selection. "
+        if value_kind == "ratio":
+            map_caption = (
+                f"This is a Raman map of the {title}. Each pixel is that peak ratio at one map position. "
+            )
+        elif st.session_state.channel == cd.INTEGRATED_LABEL:
+            map_caption = (
+                "This is a Raman map of the integrated 50–600 cm⁻¹ intensity. "
+                "Each pixel is that integrated intensity, shown in Counts or as a normalized intensity according to the \"Normalize by\" user selection. "
+            )
+        else:
+            map_caption = (
+                "This is a Raman map of the sample. Each pixel is the intensity of the chosen Raman shift, "
+                "shown in Counts or as a normalized intensity according to the \"Normalize by\" user selection. "
+            )
+        st.caption(
+            map_caption
+            + "The horizontal and vertical lines are crosshairs through the selected pixel, and the traces above and beside the map are the profiles along those lines."
         )
-    st.caption(
-        map_caption
-        + "The horizontal and vertical lines are crosshairs through the selected pixel, and the traces above and beside the map are the profiles along those lines."
-    )
-    st.caption("Click a map pixel or use the sliders to move the crosshairs.")
-
-    spectrum_col, image_col = st.columns([1.25, 1.0], gap="large")
+        st.caption("Click a map pixel or use the sliders to move the crosshairs.")
     with spectrum_col:
         st.checkbox("Overlay map mean", key="show_mean")
         st.plotly_chart(
@@ -1254,12 +1324,35 @@ def render_explorer(scan, peaks, spikes, integrated):
             "The dashed trace is the map mean when that overlay is on, and the red marker is the Raman shift shown on the map. "
             "The intensity scale follows the \"Normalize by\" user selection."
         )
-    with image_col:
-        st.markdown("Where the mapped area sits on the flake")
-        optical = cd.DATA_DIR / "CIPS_250515A_map.jpg"
-        grid = cd.DATA_DIR / "CIPS_RamanMap.png"
+
+    st.markdown(
+        "This tab inspects one Raman channel and one pixel at a time. "
+        "The map shows how that channel changes across the flake. "
+        "Map channel chooses a named peak, the integrated 50–600 cm⁻¹ intensity, a custom Raman shift, or a 104/136 or 315/136 ratio. "
+        "For intensity channels, the \"Normalize by\" user selection sets the map to Counts or to a normalized intensity. "
+        "Ratio maps use the measured peak intensities, so that selection does not change them."
+    )
+    st.markdown(
+        "The black lines are crosshairs through the selected pixel. "
+        "The trace above the map is the intensity along the horizontal line through that pixel, and the trace beside the map is the intensity along the vertical line. "
+        "Together they show whether the selected pixel sits on a bright band, a dark band, or a local peak or dip."
+    )
+    st.markdown(
+        "The spectrum beside the map is the Raman spectrum of the selected pixel from 50 to 600 cm⁻¹. "
+        "The red marker is the Raman shift shown on the map. "
+        "When Overlay map mean is on, the dashed trace is the average spectrum of the mapped area, so the selected pixel can be compared with the rest of the flake. "
+        "The intensity scale follows the \"Normalize by\" user selection. "
+        "The images below are the 100× view of the mapped area and the LabSpec map grid, for placing the selected pixel relative to the flake and the optical banding."
+    )
+
+    st.markdown("Where the mapped area sits on the flake")
+    optical = cd.DATA_DIR / "CIPS_250515A_map.jpg"
+    grid = cd.DATA_DIR / "CIPS_RamanMap.png"
+    image_cols = st.columns(2, gap="large")
+    with image_cols[0]:
         if optical.exists():
             st.image(str(optical), caption="100× mapped area", width="stretch")
+    with image_cols[1]:
         if grid.exists():
             st.image(str(grid), caption="LabSpec map grid", width="stretch")
 
